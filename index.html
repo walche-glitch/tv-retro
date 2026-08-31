@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minha TV Retrô</title>
+  <style>
+    /* ==========================================
+       ESTILOS DA TV RETRÔ (WIDGET PRINCIPAL)
+       ========================================== */
+    .widget-tv-container {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      margin: 30px auto;
+      line-height: 0;
+      user-select: none;
+    }
+
+    .widget-tv-frame {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Botão Ligar da TV (Pulsando) */
+    .widget-tv-power-btn {
+      position: absolute;
+      top: 23%;
+      right: 9.5%;
+      width: 16%;
+      height: 16%;
+      background: url('https://i.pinimg.com/736x/49/67/f4/4967f4a660aa9074bca9f6cd8ac3ad95.jpg') center/cover no-repeat;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      z-index: 10;
+      -webkit-tap-highlight-color: transparent;
+      animation: pulsePower 1.6s infinite ease-in-out;
+      box-shadow: 0 0 8px rgba(255, 64, 129, 0.5);
+    }
+
+    @keyframes pulsePower {
+      0% { transform: scale(0.92); box-shadow: 0 0 4px rgba(255, 64, 129, 0.4); }
+      50% { transform: scale(1.1); box-shadow: 0 0 14px rgba(255, 64, 129, 0.8); }
+      100% { transform: scale(0.92); box-shadow: 0 0 4px rgba(255, 64, 129, 0.4); }
+    }
+
+    /* ==========================================
+       MODAL / ABA FLUTUANTE DO PLAYER
+       ========================================== */
+    .retro-modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 99999;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .retro-player-card {
+      position: relative;
+      width: 90%;
+      max-width: 500px;
+      background: transparent;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      line-height: 0;
+    }
+
+    .retro-player-bg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* ==========================================
+       BOTÕES INVISÍVEIS (SOBRE O PNG)
+       ========================================== */
+    .btn-invisivel {
+      position: absolute;
+      background: transparent !important;
+      border: none !important;
+      outline: none !important;
+      cursor: pointer;
+      z-index: 50;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Botão de Fechar (X) - Canto Superior Direito */
+    .btn-fechar-invisivel {
+      top: 2%;
+      right: 2%;
+      width: 8%;
+      height: 8%;
+      border-radius: 50%;
+    }
+
+    /* Botão Library - Canto Superior Esquerdo / Aba */
+    .btn-library-invisivel {
+      top: 8%;
+      left: 32%;
+      width: 22%;
+      height: 6%;
+    }
+
+    /* Áreas Clicáveis Invisíveis dos Controles do Vídeo */
+    .hotspot-area {
+      position: absolute;
+      bottom: 8%;
+      left: 8%;
+      width: 84%;
+      height: 14%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 40;
+    }
+
+    .btn-prev-inv { width: 16%; height: 100%; }
+    .btn-rewind-inv { width: 16%; height: 100%; }
+    .btn-play-inv { width: 20%; height: 100%; }
+    .btn-forward-inv { width: 16%; height: 100%; }
+    .btn-next-inv { width: 16%; height: 100%; }
+
+    /* Volume Invisível (Slider Transparente Posicionado) */
+    .retro-volume-container {
+      position: absolute;
+      bottom: 3%;
+      left: 65%;
+      width: 25%;
+      z-index: 45;
+    }
+
+    .retro-volume-container input[type="range"] {
+      width: 100%;
+      opacity: 0; /* Torna a barra de volume invisível, mas clicável */
+      cursor: pointer;
+      height: 15px;
+    }
+
+    /* ==========================================
+       TELA DO VÍDEO & CARREGAMENTO BRANCO
+       ========================================== */
+    .retro-video-box {
+      position: absolute;
+      top: 15%;
+      left: 8%;
+      width: 84%;
+      height: 54%;
+      background: #000;
+      border-radius: 6px;
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    .retro-video-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* Tela de Loading (Fundo Branco + GIF Centralizado) */
+    .retro-loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 15;
+      transition: opacity 0.2s ease;
+    }
+
+    .loading-gif {
+      width: 40%;
+      max-width: 110px;
+      height: auto;
+      object-fit: contain;
+    }
+
+    /* Barra Vermelha de Progresso (SÓ APARECE QUANDO O PLAY É CLICADO) */
+    .retro-progress-bar-container {
+      display: none; /* Escondida por padrão */
+      position: absolute;
+      bottom: 22%;
+      left: 8%;
+      width: 84%;
+      height: 6px;
+      background: rgba(255, 205, 210, 0.6);
+      border-radius: 3px;
+      z-index: 30;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .retro-progress-fill {
+      width: 0%;
+      height: 100%;
+      background-color: #ff1744; /* Vermelho vibrante */
+      transition: width 0.1s linear;
+    }
+
+    /* Título do Filme */
+    .retro-now-playing {
+      position: absolute;
+      bottom: 25%;
+      left: 8%;
+      width: 84%;
+      text-align: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: #ad1457;
+      font-family: sans-serif;
+      z-index: 25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ==========================================
+       PAINEL DA BIBLIOTECA (LIBRARY)
+       ========================================== */
+    .library-panel {
+      display: none;
+      position: absolute;
+      top: 15%;
+      left: 8%;
+      width: 84%;
+      height: 68%;
+      background: rgba(255, 240, 245, 0.98);
+      border: 3px solid #ffb6c1;
+      border-radius: 10px;
+      z-index: 60;
+      padding: 12px;
+      box-sizing: border-box;
+      overflow-y: auto;
+    }
+
+    .library-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: bold;
+      color: #c2185b;
+      font-family: sans-serif;
+      border-bottom: 2px dashed #ffb6c1;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+
+    .library-close-btn {
+      background: transparent;
+      border: none;
+      color: #ad1457;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .movie-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-family: sans-serif;
+    }
+
+    .movie-list li {
+      padding: 9px 12px;
+      font-size: 12px;
+      color: #ad1457;
+      background: #fff;
+      border: 1px solid #ffcdd2;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .movie-list li:hover {
+      background: #ff80ab;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="widget-tv-container">
+    <img class="widget-tv-frame" src="https://i.pinimg.com/736x/93/37/18/9337187f0f7f4b38243964c10bcf5e46.jpg" alt="TV Retrô">
+    <button class="widget-tv-power-btn" onclick="openBloggerTvModal()" title="Ligar TV"></button>
+  </div>
+
+  <div id="bloggerTvModal" class="retro-modal-overlay">
+    <div class="retro-player-card">
+      
+      <img src="https://i.pinimg.com/736x/1d/61/30/1d6130b6d3926131012544079ca64f9e.jpg" alt="Player Overlay" class="retro-player-bg">
+      
+      <button class="btn-invisivel btn-fechar-invisivel" onclick="closeBloggerTvModal()" title="Fechar"></button>
+      <button class="btn-invisivel btn-library-invisivel" onclick="toggleLibrary()" title="Biblioteca"></button>
+
+      <div id="libraryPanel" class="library-panel">
+        <div class="library-header">
+          <span>🌸 Escolha um Filme 🌸</span>
+          <button class="library-close-btn" onclick="toggleLibrary()">✕</button>
+        </div>
+        <ul id="movieList" class="movie-list"></ul>
+      </div>
+
+      <div class="retro-video-box">
+        <div id="retroLoading" class="retro-loading-overlay">
+          <img class="loading-gif" src="https://i.pinimg.com/originals/34/ed/ee/34edee79ef304420d200a66b69b4bd4a.gif" alt="Carregando...">
+        </div>
+
+        <video id="blogMoviePlayer" playsinline preload="auto">
+          <source id="blogVideoSource" src="Barbie_E as Sapatilhas Magicas@drivefilmesz.mp4" type="video/mp4">
+          Seu navegador não suporta vídeos MP4.
+        </video>
+      </div>
+
+      <div id="progressBarContainer" class="retro-progress-bar-container" onclick="seekVideo(event)">
+        <div id="progressFill" class="retro-progress-fill"></div>
+      </div>
+
+      <div id="blogMovieTitle" class="retro-now-playing">Carregando filme...</div>
+
+      <div class="hotspot-area">
+        <button class="btn-invisivel btn-prev-inv" onclick="blogPreviousMovie()" title="Anterior"></button>
+        <button class="btn-invisivel btn-rewind-inv" onclick="blogRewind()" title="Voltar 10s"></button>
+        <button class="btn-invisivel btn-play-inv" onclick="blogTogglePlay()" title="Play / Pause"></button>
+        <button class="btn-invisivel btn-forward-inv" onclick="blogForward()" title="Avançar 10s"></button>
+        <button class="btn-invisivel btn-next-inv" onclick="blogNextMovie()" title="Próximo"></button>
+      </div>
+
+      <div class="retro-volume-container">
+        <input type="range" id="blogVolumeSlider" min="0" max="1" step="0.05" value="1" oninput="blogSetVolume(this.value)">
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Lista de filmes (Certifique-se de que os nomes dos arquivos MP4 existam na mesma pasta)
+    const blogMovies = [
+      { name: "Barbie e as Sapatilhas Mágicas", src: "Barbie_E as Sapatilhas Magicas@drivefilmesz.mp4" },
+      { name: "A Mentira", src: "A Mentira [2010] BluRay 1080p Dublado.mp4" },
+      { name: "Vídeo de Teste (Online)", src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" }
+    ];
+
+    const blogPlayer = document.getElementById("blogMoviePlayer");
+    const blogSource = document.getElementById("blogVideoSource");
+    const blogModal = document.getElementById("bloggerTvModal");
+    const blogTitle = document.getElementById("blogMovieTitle");
+    const libraryPanel = document.getElementById("libraryPanel");
+    const movieListUl = document.getElementById("movieList");
+    const retroLoading = document.getElementById("retroLoading");
+    const progressBarContainer = document.getElementById("progressBarContainer");
+    const progressFill = document.getElementById("progressFill");
+
+    let blogCurrentIdx = 0;
+
+    // --- GERENCIAMENTO DE EVENTOS DO VÍDEO ---
+
+    // Quando o vídeo começa a rodar de verdade:
+    blogPlayer.addEventListener("playing", () => {
+      retroLoading.style.display = "none"; // Esconde o loading GIF
+    });
+
+    // Atualiza a barra vermelha conforme o vídeo passa
+    blogPlayer.addEventListener("timeupdate", () => {
+      if (blogPlayer.duration) {
+        const percentage = (blogPlayer.currentTime / blogPlayer.duration) * 100;
+        progressFill.style.width = percentage + "%";
+      }
+    });
+
+    // Se o vídeo estiver carregando ou adiantando:
+    blogPlayer.addEventListener("waiting", () => {
+      retroLoading.style.display = "flex";
+    });
+
+    blogPlayer.addEventListener("seeking", () => {
+      retroLoading.style.display = "flex";
+    });
+
+    blogPlayer.addEventListener("seeked", () => {
+      if (!blogPlayer.paused) {
+        retroLoading.style.display = "none";
+      }
+    });
+
+    // Se houver erro de arquivo não encontrado:
+    blogPlayer.addEventListener("error", () => {
+      blogTitle.textContent = "Erro: Arquivo de vídeo não encontrado!";
+      retroLoading.style.display = "none";
+    });
+
+    // --- FUNÇÕES DA BIBLIOTECA ---
+    function renderLibrary() {
+      movieListUl.innerHTML = "";
+      blogMovies.forEach((movie, index) => {
+        const li = document.createElement("li");
+        li.textContent = `🎬 ${movie.name}`;
+        li.onclick = () => selectMovieFromLibrary(index);
+        movieListUl.appendChild(li);
+      });
+    }
+
+    function toggleLibrary() {
+      if (libraryPanel.style.display === "block") {
+        libraryPanel.style.display = "none";
+      } else {
+        renderLibrary();
+        libraryPanel.style.display = "block";
+      }
+    }
+
+    function selectMovieFromLibrary(index) {
+      blogCurrentIdx = index;
+      blogLoadMovie();
+      libraryPanel.style.display = "none";
+    }
+
+    // --- CARREGAR E REPRODUZIR FILME ---
+    function blogLoadMovie() {
+      retroLoading.style.display = "flex";
+      const movie = blogMovies[blogCurrentIdx];
+      
+      blogSource.src = movie.src;
+      blogTitle.textContent = movie.name;
+      blogPlayer.load();
+      
+      // Tenta iniciar o filme
+      const playPromise = blogPlayer.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
+          progressBarContainer.style.display = "block"; // Mostra a barra vermelha ao rodar
+        }).catch(error => {
+          console.log("Aguardando interatividade do usuário para dar Play.");
+        });
+      }
+    }
+
+    function openBloggerTvModal() {
+      blogModal.style.display = "flex";
+      blogLoadMovie();
+    }
+
+    function closeBloggerTvModal() {
+      blogModal.style.display = "none";
+      libraryPanel.style.display = "none";
+      progressBarContainer.style.display = "none"; // Oculta a barra vermelha ao fechar
+      blogPlayer.pause();
+    }
+
+    // --- AÇÕES DOS BOTÕES INVISÍVEIS ---
+
+    // Clique no Play/Pause: Mostra a barra vermelha e alterna o vídeo
+    function blogTogglePlay() {
+      if (blogPlayer.paused) {
+        retroLoading.style.display = "flex";
+        blogPlayer.play().then(() => {
+          progressBarContainer.style.display = "block"; // Exibe a barra vermelha ao clicar no play
+        });
+      } else {
+        blogPlayer.pause();
+      }
+    }
+
+    // Botão Voltar 10 Segundos
+    function blogRewind() {
+      retroLoading.style.display = "flex";
+      blogPlayer.currentTime = Math.max(0, blogPlayer.currentTime - 10);
+    }
+
+    // Botão Avançar 10 Segundos (Direto na seta do PNG)
+    function blogForward() {
+      if (blogPlayer.duration) {
+        retroLoading.style.display = "flex";
+        blogPlayer.currentTime = Math.min(blogPlayer.duration, blogPlayer.currentTime + 10);
+      }
+    }
+
+    function blogPreviousMovie() {
+      blogCurrentIdx = (blogCurrentIdx - 1 + blogMovies.length) % blogMovies.length;
+      blogLoadMovie();
+    }
+
+    function blogNextMovie() {
+      blogCurrentIdx = (blogCurrentIdx + 1) % blogMovies.length;
+      blogLoadMovie();
+    }
+
+    function blogSetVolume(val) {
+      blogPlayer.volume = val;
+    }
+
+    // Clique na barra vermelha para pular para qualquer trecho do vídeo
+    function seekVideo(event) {
+      const rect = progressBarContainer.getBoundingClientRect();
+      const clickX = event.clientX - rect.left;
+      const width = rect.width;
+      if (blogPlayer.duration) {
+        blogPlayer.currentTime = (clickX / width) * blogPlayer.duration;
+      }
+    }
+  </script>
+</body>
+</html>
